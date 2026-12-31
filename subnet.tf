@@ -1,10 +1,4 @@
-resource "aws_internet_gateway" "BK" {
-  vpc_id = aws_vpc.BK.id
-
-  tags = {
-    Name = "${var.vpc_name}-igw"
-  }
-}
+# --- Subnets ---
 
 resource "aws_subnet" "public" {
   count = 2
@@ -39,6 +33,18 @@ resource "aws_subnet" "private" {
   }
 }
 
+# --- Internet Gateway ---
+
+resource "aws_internet_gateway" "BK" {
+  vpc_id = aws_vpc.BK.id
+
+  tags = {
+    Name = "${var.vpc_name}-igw"
+  }
+}
+
+# --- Route tables (2) ---
+
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.BK.id
 
@@ -59,6 +65,8 @@ resource "aws_route_table" "private" {
     Name = "${var.vpc_name}-private-rt"
   }
 }
+
+# --- Route table associations ---
 
 resource "aws_route_table_association" "public" {
   count = 2
