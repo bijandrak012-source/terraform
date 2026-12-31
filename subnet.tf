@@ -44,15 +44,10 @@ resource "aws_internet_gateway" "BK" {
   }
 }
 
-# --- Route tables (2) ---
+# --- Route tables (2) — routes managed separately so WF can update them ---
 
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.BK.id
-
-  route {
-    cidr_block = "0.0.0.0/0"
-    gateway_id = aws_internet_gateway.BK.id
-  }
 
   tags = {
     Name = "${var.vpc_name}-public-rt"
@@ -65,6 +60,22 @@ resource "aws_route_table" "private" {
   tags = {
     Name = "${var.vpc_name}-private-rt"
   }
+}
+
+resource "aws_route" "public" {
+  count = var.public_route_target == "igw" ? 1 : 0
+
+  route_table_id         = aws_route_table.public.id
+  destination_cidr_block = var.public_route_destination
+  gateway_id             = aws_internet_gateway.BK.id
+}
+
+resource "aws_route" "private" {
+  count = var.private_route_target == "igw" ? 1 : 0
+
+  route_table_id         = aws_route_table.private.id
+  destination_cidr_block = var.private_route_destination
+  gateway_id             = aws_internet_gateway.BK.id
 }
 
 # --- Route table associations ---

@@ -24,7 +24,7 @@
 #
 # Backend is defined in backend.tf (S3 + DynamoDB lock).
 # VPC CIDRs: 1 public + 3 private
-
+# To update public + private routes, use workflow: terraform-routes.yml
 
 name: Terraform VPC
 

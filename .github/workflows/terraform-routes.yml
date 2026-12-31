@@ -1,0 +1,123 @@
+# --- Update PUBLIC + PRIVATE route tables in one workflow
+#
+#     gh workflow run terraform-routes.yml \
+#       -f aws_region=ap-south-1 \
+#       -f public_route_destination=0.0.0.0/0 \
+#       -f public_route_target=igw \
+#       -f private_route_destination=0.0.0.0/0 \
+#       -f private_route_target=none \
+#       -f action=apply
+#     gh run watch
+#
+# Same S3 state as terraform-vpc.yml.
+# Only targets aws_route.public + aws_route.private (no VPC/subnet recreate).
+#
+# Repo secrets: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (optional: AWS_SESSION_TOKEN)
+
+name: Update Route Tables
+
+on:
+  workflow_dispatch:
+    inputs:
+      aws_region:
+        description: AWS region (must match existing stack)
+        required: true
+        default: ap-south-1
+      public_route_destination:
+        description: Public RT destination CIDR
+        required: true
+        default: 0.0.0.0/0
+      public_route_target:
+        description: Public RT target
+        type: choice
+        required: true
+        default: igw
+        options:
+          - none
+          - igw
+      private_route_destination:
+        description: Private RT destination CIDR
+        required: true
+        default: 0.0.0.0/0
+      private_route_target:
+        description: Private RT target
+        type: choice
+        required: true
+        default: none
+        options:
+          - none
+          - igw
+      action:
+        description: Terraform action
+        type: choice
+        required: true
+        default: plan
+        options:
+          - plan
+          - apply
+
+permissions:
+  contents: read
+
+jobs:
+  update-routes:
+    runs-on: ubuntu-latest
+    env:
+      TF_VAR_aws_region: ${{ inputs.aws_region }}
+      TF_VAR_public_route_destination: ${{ inputs.public_route_destination }}
+      TF_VAR_public_route_target: ${{ inputs.public_route_target }}
+      TF_VAR_private_route_destination: ${{ inputs.private_route_destination }}
+      TF_VAR_private_route_target: ${{ inputs.private_route_target }}
+      AWS_REGION: ${{ inputs.aws_region }}
+      TF_STATE_BUCKET: tf-state-bijandrak012-source-day1
+      TF_STATE_LOCK_TABLE: tf-state-lock-day1
+    defaults:
+      run:
+        working-directory: .
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ inputs.aws_region }}
+
+      - name: Ensure remote state exists
+        run: |
+          set -euo pipefail
+          if ! aws s3api head-bucket --bucket "$TF_STATE_BUCKET" 2>/dev/null; then
+            echo "State bucket $TF_STATE_BUCKET not found. Run Terraform VPC first." >&2
+            exit 1
+          fi
+          if ! aws dynamodb describe-table --table-name "$TF_STATE_LOCK_TABLE" >/dev/null 2>&1; then
+            echo "Lock table $TF_STATE_LOCK_TABLE not found. Run Terraform VPC first." >&2
+            exit 1
+          fi
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.0
+          terraform_wrapper: false
+
+      - name: Terraform Init
+        run: terraform init -input=false
+
+      - name: Terraform Plan (both route tables)
+        if: inputs.action == 'plan' || inputs.action == 'apply'
+        run: |
+          terraform plan -input=false \
+            -target=aws_route_table.public \
+            -target=aws_route_table.private \
+            -target=aws_route.public \
+            -target=aws_route.private \
+            -out=tfplan
+
+      - name: Terraform Apply (both route tables)
+        if: inputs.action == 'apply'
+        run: terraform apply -input=false -auto-approve tfplan
