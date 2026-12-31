@@ -4,13 +4,22 @@
 #     gh workflow run terraform-vpc.yml \
 #       -f aws_region=ap-south-1 \
 #       -f vpc_name=BK \
-#       -f vpc_cidr=10.0.0.0/16 \
+#       -f vpc_public_cidr=10.0.0.0/16 \
+#       -f vpc_private_cidr_1=10.1.0.0/16 \
+#       -f vpc_private_cidr_2=10.2.0.0/16 \
+#       -f az_1=ap-south-1a \
+#       -f az_2=ap-south-1b \
+#       -f public_subnet_1_cidr=10.0.0.0/20 \
+#       -f public_subnet_2_cidr=10.0.16.0/20 \
+#       -f private_subnet_1_cidr=10.1.0.0/16 \
+#       -f private_subnet_2_cidr=10.2.0.0/16 \
 #       -f action=plan
 #     gh run watch
 #
 # Repo secrets: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (optional: AWS_SESSION_TOKEN)
 #
 # Backend is defined in backend.tf (S3 + DynamoDB lock).
+# VPC CIDRs: 1 public + 2 private
 
 name: Terraform VPC
 
@@ -25,10 +34,42 @@ on:
         description: VPC Name tag
         required: true
         default: BK
-      vpc_cidr:
-        description: VPC IPv4 CIDR (e.g. 10.0.0.0/16)
+      vpc_public_cidr:
+        description: VPC CIDR for public (primary, max /16)
         required: true
         default: 10.0.0.0/16
+      vpc_private_cidr_1:
+        description: VPC CIDR 1 for private (max /16)
+        required: true
+        default: 10.1.0.0/16
+      vpc_private_cidr_2:
+        description: VPC CIDR 2 for private (max /16)
+        required: true
+        default: 10.2.0.0/16
+      az_1:
+        description: Availability zone 1
+        required: true
+        default: ap-south-1a
+      az_2:
+        description: Availability zone 2
+        required: true
+        default: ap-south-1b
+      public_subnet_1_cidr:
+        description: Public subnet 1 CIDR
+        required: true
+        default: 10.0.0.0/20
+      public_subnet_2_cidr:
+        description: Public subnet 2 CIDR
+        required: true
+        default: 10.0.16.0/20
+      private_subnet_1_cidr:
+        description: Private subnet 1 (full /16 = private CIDR 1)
+        required: true
+        default: 10.1.0.0/16
+      private_subnet_2_cidr:
+        description: Private subnet 2 (full /16 = private CIDR 2)
+        required: true
+        default: 10.2.0.0/16
       action:
         description: Terraform action
         type: choice
@@ -48,7 +89,12 @@ jobs:
     env:
       TF_VAR_aws_region: ${{ inputs.aws_region }}
       TF_VAR_vpc_name: ${{ inputs.vpc_name }}
-      TF_VAR_vpc_cidr: ${{ inputs.vpc_cidr }}
+      TF_VAR_vpc_public_cidr: ${{ inputs.vpc_public_cidr }}
+      TF_VAR_vpc_private_cidr_1: ${{ inputs.vpc_private_cidr_1 }}
+      TF_VAR_vpc_private_cidr_2: ${{ inputs.vpc_private_cidr_2 }}
+      TF_VAR_availability_zones: '["${{ inputs.az_1 }}","${{ inputs.az_2 }}"]'
+      TF_VAR_public_subnet_cidrs: '["${{ inputs.public_subnet_1_cidr }}","${{ inputs.public_subnet_2_cidr }}"]'
+      TF_VAR_private_subnet_cidrs: '["${{ inputs.private_subnet_1_cidr }}","${{ inputs.private_subnet_2_cidr }}"]'
       AWS_REGION: ${{ inputs.aws_region }}
       # Keep in sync with backend.tf
       TF_STATE_BUCKET: tf-state-bijandrak012-source-day1
