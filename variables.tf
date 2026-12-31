@@ -54,39 +54,30 @@ variable "private_subnet_cidrs" {
   default     = ["10.1.0.0/16", "10.2.0.0/16", "10.3.0.0/16"]
 }
 
-# --- Route tables (destination + target) ---
-# AWS route = Destination CIDR + Target (not "source")
+# --- Route tables: type destination + target manually ---
+# AWS console: Destination = CIDR, Target = gateway (there is no "source")
+# Target values: "none" | "igw" | "igw-xxxxxxxx" (manual gateway id)
 
 variable "public_route_destination" {
-  description = "Destination CIDR for the public route table entry"
+  description = "Manual Destination CIDR for public RT (e.g. 0.0.0.0/0)"
   type        = string
   default     = "0.0.0.0/0"
 }
 
 variable "public_route_target" {
-  description = "Target for public route: none or igw"
+  description = "Manual Target for public RT: none | igw | igw-xxxx"
   type        = string
   default     = "igw"
-
-  validation {
-    condition     = contains(["none", "igw"], var.public_route_target)
-    error_message = "public_route_target must be none or igw."
-  }
 }
 
 variable "private_route_destination" {
-  description = "Destination CIDR for the private route table entry"
+  description = "Manual Destination CIDR for private RT (e.g. 0.0.0.0/0)"
   type        = string
   default     = "0.0.0.0/0"
 }
 
 variable "private_route_target" {
-  description = "Target for private route: none (local only) or igw"
+  description = "Manual Target for private RT: none | igw | igw-xxxx"
   type        = string
   default     = "none"
-
-  validation {
-    condition     = contains(["none", "igw"], var.private_route_target)
-    error_message = "private_route_target must be none or igw."
-  }
 }

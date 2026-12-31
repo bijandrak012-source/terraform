@@ -62,20 +62,33 @@ resource "aws_route_table" "private" {
   }
 }
 
+locals {
+  # Manual target → gateway id. "none" = no route. "igw" = this stack's IGW. else use typed id.
+  public_route_enabled  = lower(trimspace(var.public_route_target)) != "none" && trimspace(var.public_route_destination) != ""
+  private_route_enabled = lower(trimspace(var.private_route_target)) != "none" && trimspace(var.private_route_destination) != ""
+
+  public_gateway_id = (
+    lower(trimspace(var.public_route_target)) == "igw" ? aws_internet_gateway.BK.id : trimspace(var.public_route_target)
+  )
+  private_gateway_id = (
+    lower(trimspace(var.private_route_target)) == "igw" ? aws_internet_gateway.BK.id : trimspace(var.private_route_target)
+  )
+}
+
 resource "aws_route" "public" {
-  count = var.public_route_target == "igw" ? 1 : 0
+  count = local.public_route_enabled ? 1 : 0
 
   route_table_id         = aws_route_table.public.id
-  destination_cidr_block = var.public_route_destination
-  gateway_id             = aws_internet_gateway.BK.id
+  destination_cidr_block = trimspace(var.public_route_destination)
+  gateway_id             = local.public_gateway_id
 }
 
 resource "aws_route" "private" {
-  count = var.private_route_target == "igw" ? 1 : 0
+  count = local.private_route_enabled ? 1 : 0
 
   route_table_id         = aws_route_table.private.id
-  destination_cidr_block = var.private_route_destination
-  gateway_id             = aws_internet_gateway.BK.id
+  destination_cidr_block = trimspace(var.private_route_destination)
+  gateway_id             = local.private_gateway_id
 }
 
 # --- Route table associations ---

@@ -1,4 +1,4 @@
-# --- Update PUBLIC + PRIVATE route tables in one workflow
+# --- Type Destination + Target manually for both route tables
 #
 #     gh workflow run terraform-routes.yml \
 #       -f aws_region=ap-south-1 \
@@ -7,10 +7,11 @@
 #       -f private_route_destination=0.0.0.0/0 \
 #       -f private_route_target=none \
 #       -f action=apply
-#     gh run watch
 #
-# Same S3 state as terraform-vpc.yml.
-# Only targets aws_route.public + aws_route.private (no VPC/subnet recreate).
+# Target values you can type:
+#   none              → remove / no extra route (local only)
+#   igw               → use this stack's Internet Gateway
+#   igw-0abc123...    → use that gateway id as-is
 #
 # Repo secrets: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (optional: AWS_SESSION_TOKEN)
 
@@ -24,29 +25,21 @@ on:
         required: true
         default: ap-south-1
       public_route_destination:
-        description: Public RT destination CIDR
+        description: "PUBLIC Destination (type CIDR manually, e.g. 0.0.0.0/0)"
         required: true
-        default: 0.0.0.0/0
+        default: "0.0.0.0/0"
       public_route_target:
-        description: Public RT target
-        type: choice
+        description: "PUBLIC Target (type manually: none | igw | igw-xxxx)"
         required: true
-        default: igw
-        options:
-          - none
-          - igw
+        default: "igw"
       private_route_destination:
-        description: Private RT destination CIDR
+        description: "PRIVATE Destination (type CIDR manually, e.g. 0.0.0.0/0)"
         required: true
-        default: 0.0.0.0/0
+        default: "0.0.0.0/0"
       private_route_target:
-        description: Private RT target
-        type: choice
+        description: "PRIVATE Target (type manually: none | igw | igw-xxxx)"
         required: true
-        default: none
-        options:
-          - none
-          - igw
+        default: "none"
       action:
         description: Terraform action
         type: choice
@@ -86,6 +79,11 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ inputs.aws_region }}
+
+      - name: Show route values you typed
+        run: |
+          echo "Public  Destination=${{ inputs.public_route_destination }}  Target=${{ inputs.public_route_target }}"
+          echo "Private Destination=${{ inputs.private_route_destination }}  Target=${{ inputs.private_route_target }}"
 
       - name: Ensure remote state exists
         run: |
