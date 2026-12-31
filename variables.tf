@@ -10,7 +10,7 @@ variable "vpc_name" {
   default     = "BK"
 }
 
-# --- 3 VPC CIDRs: 1 public + 2 private ---
+# --- VPC CIDRs: 1 public + 3 private ---
 
 variable "vpc_public_cidr" {
   description = "VPC CIDR for public subnets (primary, max /16)"
@@ -30,20 +30,26 @@ variable "vpc_private_cidr_2" {
   default     = "10.2.0.0/16"
 }
 
+variable "vpc_private_cidr_3" {
+  description = "VPC CIDR 3 for private subnets (max /16)"
+  type        = string
+  default     = "10.3.0.0/16"
+}
+
 variable "availability_zones" {
-  description = "Two AZs for public/private subnet pairs"
+  description = "AZs for subnets (index 0/1/2 → AZ 1/2/3)"
   type        = list(string)
-  default     = ["ap-south-1a", "ap-south-1b"]
+  default     = ["ap-south-1a", "ap-south-1b", "ap-south-1c"]
 }
 
 variable "public_subnet_cidrs" {
-  description = "2 public subnet CIDRs (inside vpc_public_cidr)"
+  description = "Public subnet CIDRs (inside vpc_public_cidr). Append only to avoid recreating existing subnets."
   type        = list(string)
-  default     = ["10.0.0.0/20", "10.0.16.0/20"]
+  default     = ["10.0.0.0/20", "10.0.16.0/20", "10.0.32.0/20"]
 }
 
 variable "private_subnet_cidrs" {
-  description = "2 private subnet CIDRs — each uses the full /16 private VPC CIDR"
+  description = "Private subnet CIDRs — each uses a full /16 private VPC CIDR. Append only."
   type        = list(string)
-  default     = ["10.1.0.0/16", "10.2.0.0/16"]
+  default     = ["10.1.0.0/16", "10.2.0.0/16", "10.3.0.0/16"]
 }

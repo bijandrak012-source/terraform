@@ -1,7 +1,7 @@
 # --- Subnets ---
 
 resource "aws_subnet" "public" {
-  count = 2
+  count = length(var.public_subnet_cidrs)
 
   vpc_id                  = aws_vpc.BK.id
   cidr_block              = var.public_subnet_cidrs[count.index]
@@ -15,7 +15,7 @@ resource "aws_subnet" "public" {
 }
 
 resource "aws_subnet" "private" {
-  count = 2
+  count = length(var.private_subnet_cidrs)
 
   vpc_id                  = aws_vpc.BK.id
   cidr_block              = var.private_subnet_cidrs[count.index]
@@ -25,6 +25,7 @@ resource "aws_subnet" "private" {
   depends_on = [
     aws_vpc_ipv4_cidr_block_association.private_1,
     aws_vpc_ipv4_cidr_block_association.private_2,
+    aws_vpc_ipv4_cidr_block_association.private_3,
   ]
 
   tags = {
@@ -69,14 +70,14 @@ resource "aws_route_table" "private" {
 # --- Route table associations ---
 
 resource "aws_route_table_association" "public" {
-  count = 2
+  count = length(var.public_subnet_cidrs)
 
   subnet_id      = aws_subnet.public[count.index].id
   route_table_id = aws_route_table.public.id
 }
 
 resource "aws_route_table_association" "private" {
-  count = 2
+  count = length(var.private_subnet_cidrs)
 
   subnet_id      = aws_subnet.private[count.index].id
   route_table_id = aws_route_table.private.id
