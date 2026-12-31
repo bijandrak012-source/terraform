@@ -1,0 +1,91 @@
+# --- Run from GitHub UI: Actions → Terraform VPC → Run workflow
+#
+# --- Run from terminal (GitHub CLI):
+#     gh workflow run terraform-vpc.yml \
+#       -f aws_region=ap-south-1 \
+#       -f vpc_name=BK \
+#       -f vpc_cidr=10.0.0.0/16 \
+#       -f action=plan
+#     gh run watch
+#
+# Repo secrets: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (optional: AWS_SESSION_TOKEN)
+
+name: Terraform VPC
+
+on:
+  workflow_dispatch:
+    inputs:
+      aws_region:
+        description: AWS region
+        required: true
+        default: ap-south-1
+      vpc_name:
+        description: VPC Name tag
+        required: true
+        default: BK
+      vpc_cidr:
+        description: VPC IPv4 CIDR (e.g. 10.0.0.0/16)
+        required: true
+        default: 10.0.0.0/16
+      action:
+        description: Terraform action
+        type: choice
+        required: true
+        default: plan
+        options:
+          - plan
+          - apply
+          - destroy
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    env:
+      TF_VAR_aws_region: ${{ inputs.aws_region }}
+      TF_VAR_vpc_name: ${{ inputs.vpc_name }}
+      TF_VAR_vpc_cidr: ${{ inputs.vpc_cidr }}
+    defaults:
+      run:
+        working-directory: .
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ inputs.aws_region }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.0
+          terraform_wrapper: false
+
+      - name: Terraform fmt
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Init
+        run: terraform init -input=false
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Plan
+        if: inputs.action == 'plan' || inputs.action == 'apply'
+        run: terraform plan -input=false -out=tfplan
+
+      - name: Terraform Apply
+        if: inputs.action == 'apply'
+        run: terraform apply -input=false -auto-approve tfplan
+
+      - name: Terraform Destroy
+        if: inputs.action == 'destroy'
+        run: terraform destroy -input=false -auto-approve
